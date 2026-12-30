@@ -1,7 +1,8 @@
 name: Publish
 
-# A person publishes the content with this button (Actions, Publish, Run workflow). What it does
-# and refuses is in publish.sh.
+# A person publishes the content with this button (Actions, Publish, Run workflow). Two jobs:
+# the one that reads the content and runs the validator has no right to publish, and the one that
+# publishes runs neither.
 
 on:
   workflow_dispatch:
@@ -17,9 +18,39 @@ permissions:
 concurrency:
   group: publish # two runs wait for each other
 
+env:
+  CONTENT: comeni-project/Comeni-Code
+
 jobs:
+  package:
+    if: github.ref == 'refs/heads/main' # never from a branch, whose scripts nobody checked
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      commit: ${{ steps.package.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+      - id: package
+        run: ./package.sh
+        env:
+          FOLDER: tests/fixtures/salmon
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: comeni-code-content.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    if: github.ref == 'refs/heads/main' # never from a branch, whose script nobody checked
+    needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -28,14 +59,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          enable-cache: false
-      - run: |
-          source validator.env
-          ./publish.sh
+          name: package
+      - run: ./publish.sh
         env:
-          CONTENT: comeni-project/Comeni-Code
-          FOLDER: tests/fixtures/salmon
-          COMMIT: ${{ inputs.commit }}
+          VERSION: ${{ needs.package.outputs.version }}
+          COMMIT: ${{ needs.package.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
