@@ -27,4 +27,5 @@ jobs:
         env:
           CONTENT: comeni-project/Comeni-Code
           FOLDER: tests/fixtures/salmon
+          COMMIT: 003c4ce3016b4cf884561d1c66e296ed9726fc78
           GH_TOKEN: ${{ github.token }}
