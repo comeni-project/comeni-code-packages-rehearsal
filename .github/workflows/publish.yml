@@ -1,0 +1,41 @@
+name: Publish
+
+# A person publishes the content with this button (Actions, Publish, Run workflow). What it does
+# and refuses is in publish.sh.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "A commit of the content's main, in full. Empty: the newest."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish # two runs wait for each other
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' # never from a branch, whose script nobody checked
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # makes the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+      - run: |
+          source validator.env
+          ./publish.sh
+        env:
+          CONTENT: comeni-project/Comeni-Code
+          FOLDER: tests/fixtures/salmon
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,32 @@
+name: check
+
+# Every pull request must pass `check` (the ruleset in .github/rulesets/main.json). It makes a
+# package of Comeni Code's own test lessons, with the script and the validator that publishing uses.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+      - run: shellcheck publish.sh
+      - run: |
+          source validator.env
+          ./publish.sh --dry-run
+        env:
+          CONTENT: comeni-project/Comeni-Code
+          FOLDER: tests/fixtures/salmon
+          GH_TOKEN: ${{ github.token }}
